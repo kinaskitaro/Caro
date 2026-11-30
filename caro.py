@@ -62,6 +62,47 @@ DEVICE = torch.device(
 
 # ================================================================*
 
+# LINE INDICES*
+
+#* Precomputed once at import time. ``evaluate_position`` scores every line of*
+#* length >= 5 in all 4 directions (rows, columns, and both diagonal*
+#* directions). Building these coordinate lists per call was the slow part of*
+#* the evaluator, so they are cached here. This must cover exactly the same*
+#* lines the previous inline loops built (72 lines total).*
+
+# ================================================================*
+
+_LINE_INDICES = []
+
+for r in range(GRID_SIZE):
+    _LINE_INDICES.append([(r, c) for c in range(GRID_SIZE)])
+
+for c in range(GRID_SIZE):
+    _LINE_INDICES.append([(r, c) for r in range(GRID_SIZE)])
+
+for start_c in range(GRID_SIZE):
+    vals = [(r, c) for r, c in zip(range(GRID_SIZE), range(start_c, GRID_SIZE))]
+    if len(vals) >= 5:
+        _LINE_INDICES.append(vals)
+
+for start_r in range(1, GRID_SIZE):
+    vals = [(r, c) for r, c in zip(range(start_r, GRID_SIZE), range(GRID_SIZE))]
+    if len(vals) >= 5:
+        _LINE_INDICES.append(vals)
+
+for start_c in range(GRID_SIZE):
+    vals = [(r, c) for r, c in zip(range(GRID_SIZE), range(start_c, -1, -1))]
+    if len(vals) >= 5:
+        _LINE_INDICES.append(vals)
+
+for start_r in range(1, GRID_SIZE):
+    vals = [(r, c) for r, c in zip(range(start_r, GRID_SIZE), range(GRID_SIZE - 1, -1, -1))]
+    if len(vals) >= 5:
+        _LINE_INDICES.append(vals)
+
+
+# ================================================================*
+
 # COLORS*
 
 # ================================================================*
@@ -2416,57 +2457,11 @@ class DQNBot:
                     return -10_000_000
 
         total = 0
-        lines = []
 
-        for r in range(GRID_SIZE):
-            lines.append(board[r, :])
-
-        for c in range(GRID_SIZE):
-            lines.append(board[:, c])
-
-        for start_c in range(GRID_SIZE):
-            vals = []
-            r, c = 0, start_c
-            while r < GRID_SIZE and c < GRID_SIZE:
-                vals.append(board[r, c])
-                r += 1
-                c += 1
-            if len(vals) >= 5:
-                lines.append(vals)
-
-        for start_r in range(1, GRID_SIZE):
-            vals = []
-            r, c = start_r, 0
-            while r < GRID_SIZE and c < GRID_SIZE:
-                vals.append(board[r, c])
-                r += 1
-                c += 1
-            if len(vals) >= 5:
-                lines.append(vals)
-
-        for start_c in range(GRID_SIZE):
-            vals = []
-            r, c = 0, start_c
-            while r < GRID_SIZE and c >= 0:
-                vals.append(board[r, c])
-                r += 1
-                c -= 1
-            if len(vals) >= 5:
-                lines.append(vals)
-
-        for start_r in range(1, GRID_SIZE):
-            vals = []
-            r, c = start_r, GRID_SIZE - 1
-            while r < GRID_SIZE and c >= 0:
-                vals.append(board[r, c])
-                r += 1
-                c -= 1
-            if len(vals) >= 5:
-                lines.append(vals)
-
-        for line in lines:
-            total += self._line_score(line, player)
-            total -= self._line_score(line, opponent) * 1.15
+        for line in _LINE_INDICES:
+            vals = [board[r, c] for (r, c) in line]
+            total += self._line_score(vals, player)
+            total -= self._line_score(vals, opponent) * 1.15
 
         center = GRID_SIZE // 2
         own_center = 0
