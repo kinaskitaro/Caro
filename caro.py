@@ -4,6 +4,8 @@ import sys
 
 import time
 
+import threading
+
 import random
 
 from typing import Optional
@@ -3211,6 +3213,8 @@ class GomokuUI:
 
         self.ai_move_time = 0.0
 
+        self.ai_thread = None
+
         self.message = (
 
             "Your turn"
@@ -3795,65 +3799,89 @@ class GomokuUI:
 
             return
 
-        start = time.perf_counter()
-
-        self.game.ai_thinking = True
-
-        self.draw()
-
-        action = self.bot.get_move(
-
-            self.game,
-
-            self.game.bot,
-
-        )
-
-        elapsed = (
-
-            time.perf_counter()
-
-            - start
-
-        )
-
-        self.game.ai_thinking = False
-
-        if action is None:
+        if self.ai_thread is not None:
 
             return
 
-        self.game.make_move(
+        thread = threading.Thread(
 
-            action,
+            target=self._ai_move_work,
 
-            self.game.bot,
+            daemon=True,
 
         )
 
-        if not self.game.game_over:
+        self.ai_thread = thread
 
-            self.game.current_player = (
+        thread.start()
 
-                self.game.human
+    def _ai_move_work(self):
+
+        try:
+
+            start = time.perf_counter()
+
+            self.game.ai_thinking = True
+
+            self.draw()
+
+            action = self.bot.get_move(
+
+                self.game,
+
+                self.game.bot,
 
             )
 
-        print(
+            elapsed = (
 
-            f"[AI] "
+                time.perf_counter()
 
-            f"{self.level.upper()} "
+                - start
 
-            f"move="
+            )
 
-            f"{action // GRID_SIZE},"
+            self.game.ai_thinking = False
 
-            f"{action % GRID_SIZE} "
+            if action is None:
 
-            f"time={elapsed:.3f}s"
+                return
 
-        )
+            self.game.make_move(
+
+                action,
+
+                self.game.bot,
+
+            )
+
+            if not self.game.game_over:
+
+                self.game.current_player = (
+
+                    self.game.human
+
+                )
+
+            print(
+
+                f"[AI] "
+
+                f"{self.level.upper()} "
+
+                f"move="
+
+                f"{action // GRID_SIZE},"
+
+                f"{action % GRID_SIZE} "
+
+                f"time={elapsed:.3f}s"
+
+            )
+
+        finally:
+
+            self.ai_thread = None
 
     # ============================================================*
 
