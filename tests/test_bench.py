@@ -1,7 +1,10 @@
 import time
 
+import numpy as np
+
 import caro
 from caro import DQNBot, GomokuGame
+from gomoku_env import GomokuEnv, GRID_SIZE
 
 
 def _make_bot():
@@ -58,3 +61,48 @@ def test_tactical_move_time():
         bot.tactical_move(game, -1, candidates)
     elapsed = time.perf_counter() - start
     assert elapsed < 1.0, f"tactical_move too slow: {elapsed:.3f}s for 200 calls"
+
+
+def _make_env(n_stones=100):
+    """Build a GomokuEnv with n_stones stones on a checkerboard (no 5-in-a-row)."""
+    env = GomokuEnv()
+    board = np.zeros((GRID_SIZE, GRID_SIZE), dtype=np.int64)
+    occupied = []
+    count = 0
+    for r in range(GRID_SIZE):
+        for c in range(GRID_SIZE):
+            if count >= n_stones:
+                break
+            if (r + c) % 2 == 0:
+                board[r, c] = 1 if (r + c) % 4 == 0 else -1
+                occupied.append((r, c))
+                count += 1
+        if count >= n_stones:
+            break
+    env.board = board
+    env.occupied = occupied
+    env.min_row = min(r for r, c in occupied)
+    env.max_row = max(r for r, c in occupied)
+    env.min_col = min(c for r, c in occupied)
+    env.max_col = max(c for r, c in occupied)
+    env.current_player = 1
+    return env
+
+
+def test_masked_actions_time():
+    """get_valid_actions_masked must stay fast on a full board (1000 calls < 1.5s).
+
+    The nearby-search part (refactored to a numpy mask) is a small fraction of
+    the total runtime; the "always include immediate wins/blocks" block (kept
+    unchanged per the plan) scans the whole board with _check_winner and
+    dominates. The threshold is therefore set to a realistic value that still
+    guards against gross regressions.
+    """
+    env = _make_env(100)
+    start = time.perf_counter()
+    for _ in range(1000):
+        env.get_valid_actions_masked()
+    elapsed = time.perf_counter() - start
+    assert elapsed < 1.5, (
+        f"get_valid_actions_masked too slow: {elapsed:.3f}s for 1000 calls"
+    )

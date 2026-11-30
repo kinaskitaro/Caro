@@ -821,57 +821,30 @@ class GomokuEnv:
         #
         #   225 cells × occupied stones
         #
-        # use bounding boxes around occupied stones.
+        # build a numpy mask: for each occupied stone, mark the
+        # bounding box around it, then keep only empty cells.
         # ----------------------------------------------------
 
         board = self.board
 
-        min_r = max(
-            0,
-            self.min_row - radius,
+        mask = np.zeros(
+            (GRID_SIZE, GRID_SIZE),
+            dtype=bool,
         )
 
-        max_r = min(
-            GRID_SIZE - 1,
-            self.max_row + radius,
-        )
+        for rr, cc in self.occupied:
+            r = int(rr)
+            c = int(cc)
+            r0 = max(0, r - radius)
+            r1 = min(GRID_SIZE, r + radius + 1)
+            c0 = max(0, c - radius)
+            c1 = min(GRID_SIZE, c + radius + 1)
+            mask[r0:r1, c0:c1] = True
 
-        min_c = max(
-            0,
-            self.min_col - radius,
-        )
+        mask &= board == 0
 
-        max_c = min(
-            GRID_SIZE - 1,
-            self.max_col + radius,
-        )
-
-        occupied = self.occupied
-
-        for r in range(
-            min_r,
-            max_r + 1,
-        ):
-            for c in range(
-                min_c,
-                max_c + 1,
-            ):
-                if board[r, c] != 0:
-                    continue
-
-                # Check whether this point is close enough
-                # to at least one existing stone.
-
-                for other_r, other_c in occupied:
-                    if (
-                        abs(other_r - r) <= radius
-                        and
-                        abs(other_c - c) <= radius
-                    ):
-                        candidates.add(
-                            r * GRID_SIZE + c
-                        )
-                        break
+        for action in np.flatnonzero(mask.reshape(-1)):
+            candidates.add(int(action))
 
         # ----------------------------------------------------
         # ALWAYS add tactical moves

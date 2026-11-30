@@ -7,7 +7,7 @@ means either the code regressed or an expected value was misread.
 
 import numpy as np
 
-from gomoku_env import GomokuEnv, GRID_SIZE
+from gomoku_env import GomokuEnv, GRID_SIZE, CENTER
 from train_bot import transform_state_action
 
 
@@ -106,3 +106,92 @@ def test_symmetry_transforms():
         s3, a3 = transform_state_action(s2, a2, inv)
         assert np.array_equal(s3, s), f"state mismatch for m={m}"
         assert a3 == a, f"action mismatch for m={m}"
+
+
+def _random_board(rng, n_stones):
+    """Build a GomokuEnv with n_stones random stones (direct board setup)."""
+    env = GomokuEnv()
+    board = np.zeros((GRID_SIZE, GRID_SIZE), dtype=np.int64)
+    occupied = []
+    cells = rng.choice(GRID_SIZE * GRID_SIZE, size=n_stones, replace=False)
+    for idx in cells:
+        r = int(idx // GRID_SIZE)
+        c = int(idx % GRID_SIZE)
+        player = 1 if (idx % 2 == 0) else -1
+        board[r, c] = player
+        occupied.append((r, c))
+    env.board = board
+    env.occupied = occupied
+    env.min_row = min(r for r, c in occupied)
+    env.max_row = max(r for r, c in occupied)
+    env.min_col = min(c for r, c in occupied)
+    env.max_col = max(c for r, c in occupied)
+    env.current_player = 1
+    return env
+
+
+def _reference_masked_actions(env, radius=3):
+    """Inline copy of the ORIGINAL get_valid_actions_masked (pre-refactor).
+
+    Used to verify the numpy-mask refactor produces the same candidate set.
+    """
+    board = env.board
+
+    if not env.occupied:
+        return [CENTER * GRID_SIZE + CENTER]
+
+    radius = max(1, int(radius))
+    candidates = set()
+
+    min_r = max(0, env.min_row - radius)
+    max_r = min(GRID_SIZE - 1, env.max_row + radius)
+    min_c = max(0, env.min_col - radius)
+    max_c = min(GRID_SIZE - 1, env.max_col + radius)
+
+    occupied = env.occupied
+    for r in range(min_r, max_r + 1):
+        for c in range(min_c, max_c + 1):
+            if board[r, c] != 0:
+                continue
+            for other_r, other_c in occupied:
+                if abs(other_r - r) <= radius and abs(other_c - c) <= radius:
+                    candidates.add(r * GRID_SIZE + c)
+                    break
+
+    player = env.current_player
+    opponent = -player
+    for r in range(GRID_SIZE):
+        for c in range(GRID_SIZE):
+            if board[r, c] != 0:
+                continue
+            action = r * GRID_SIZE + c
+            board[r, c] = player
+            own_win = env._check_winner(r, c, player)
+            board[r, c] = 0
+            if own_win:
+                candidates.add(action)
+                continue
+            board[r, c] = opponent
+            opponent_win = env._check_winner(r, c, opponent)
+            board[r, c] = 0
+            if opponent_win:
+                candidates.add(action)
+
+    if not candidates:
+        return env.get_valid_actions()
+    return sorted(candidates)
+
+
+def test_masked_matches_reference():
+    """The numpy-mask refactor must produce the same candidate set as the
+    original loop-based implementation.
+    """
+    rng = np.random.default_rng(42)
+    for i in range(20):
+        n_stones = int(rng.integers(10, 61))
+        env = _random_board(rng, n_stones)
+        expected = _reference_masked_actions(env)
+        actual = env.get_valid_actions_masked()
+        assert set(expected) == set(actual), (
+            f"masked actions mismatch for {n_stones} stones"
+        )
