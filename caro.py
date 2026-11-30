@@ -3321,6 +3321,42 @@ class GomokuUI:
 
         )
 
+        self.stats = {
+
+            "win": 0,
+
+            "loss": 0,
+
+            "draw": 0,
+
+        }
+
+    # ============================================================*
+
+    # STATS*
+
+    # ============================================================*
+
+    def _update_stats(self):
+
+        if not self.game.game_over:
+
+            return
+
+        winner = self.game.winner
+
+        if winner == self.game.human:
+
+            self.stats["win"] += 1
+
+        elif winner == self.game.bot:
+
+            self.stats["loss"] += 1
+
+        else:
+
+            self.stats["draw"] += 1
+
     # ============================================================*
 
     # BOARD POSITION*
@@ -3755,6 +3791,46 @@ class GomokuUI:
 
         )
 
+        stats_text = (
+
+            f"W {self.stats['win']} "
+
+            f"| L {self.stats['loss']} "
+
+            f"| D {self.stats['draw']}"
+
+        )
+
+        stats_surf = self.small_font.render(
+
+            stats_text,
+
+            True,
+
+            TEXT_COLOR,
+
+        )
+
+        self.screen.blit(
+
+            stats_surf,
+
+            (
+
+                WINDOW_SIZE
+
+                - level_surf.get_width()
+
+                - stats_surf.get_width()
+
+                - 30,
+
+                WINDOW_SIZE + 18,
+
+            ),
+
+        )
+
         pygame.display.flip()
 
     # ============================================================*
@@ -3869,6 +3945,8 @@ class GomokuUI:
 
         )
 
+        self._update_stats()
+
         if not self.game.game_over:
 
             self.game.current_player = (
@@ -3954,6 +4032,8 @@ class GomokuUI:
                 self.game.bot,
 
             )
+
+            self._update_stats()
 
             if not self.game.game_over:
 

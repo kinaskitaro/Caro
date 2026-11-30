@@ -5,7 +5,7 @@ expected values below are the current, verified behavior. A failure here
 means either the code regressed or an expected value was misread.
 """
 
-from caro import GomokuGame, GRID_SIZE
+from caro import GomokuGame, GomokuUI, GRID_SIZE
 
 
 def test_check_winner_five_in_a_row():
@@ -110,6 +110,55 @@ def test_count_winning_replies_double_threat():
     game.board[0, 0:4] = 1
     game.board[0, 6:10] = 1
     assert game.count_winning_replies(1, 7 * 15 + 7) == 2
+
+
+def _make_ui():
+    """Create a GomokuUI without running __init__ (which loads the model)."""
+    ui = GomokuUI.__new__(GomokuUI)
+    ui.game = GomokuGame()
+    ui.stats = {"win": 0, "loss": 0, "draw": 0}
+    return ui
+
+
+def test_stats_win():
+    ui = _make_ui()
+    # Human has a four at row 0, cols 0-3; (0,4) wins
+    ui.game.board[0, 0:4] = 1
+    ui.game.make_move(0 * 15 + 4, 1)
+    assert ui.game.game_over is True
+    ui._update_stats()
+    assert ui.stats["win"] == 1
+    assert ui.stats["loss"] == 0
+    assert ui.stats["draw"] == 0
+
+
+def test_stats_loss():
+    ui = _make_ui()
+    # Bot has a four at row 0, cols 0-3; (0,4) wins for bot
+    ui.game.board[0, 0:4] = -1
+    ui.game.make_move(0 * 15 + 4, -1)
+    assert ui.game.game_over is True
+    ui._update_stats()
+    assert ui.stats["loss"] == 1
+    assert ui.stats["win"] == 0
+    assert ui.stats["draw"] == 0
+
+
+def test_stats_draw():
+    ui = _make_ui()
+    ui.game.game_over = True
+    ui.game.winner = 0
+    ui._update_stats()
+    assert ui.stats["draw"] == 1
+
+
+def test_stats_noop_when_not_over():
+    ui = _make_ui()
+    ui.game.make_move(0 * 15 + 0, 1)
+    ui._update_stats()
+    assert ui.stats["win"] == 0
+    assert ui.stats["loss"] == 0
+    assert ui.stats["draw"] == 0
 
 
 def test_undo_restores_board_and_player():
