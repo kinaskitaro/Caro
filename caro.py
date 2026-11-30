@@ -539,6 +539,8 @@ class GomokuGame:
 
         self.ai_thinking = False
 
+        self.move_history = []
+
     # ============================================================*
 
     # RESET*
@@ -558,6 +560,8 @@ class GomokuGame:
         self.last_move = None
 
         self.ai_thinking = False
+
+        self.move_history = []
 
     # ============================================================*
 
@@ -923,6 +927,23 @@ class GomokuGame:
 
             return False
 
+        # Store the board and last_move before this move so undo can restore them.
+        self.move_history.append(
+
+            (
+
+                action,
+
+                player,
+
+                self.board.copy(),
+
+                self.last_move,
+
+            )
+
+        )
+
         self.board[row, col] = player
 
         self.last_move = (
@@ -956,6 +977,36 @@ class GomokuGame:
             self.game_over = True
 
             self.winner = 0
+
+        return True
+
+    # ============================================================*
+
+    # UNDO*
+
+    # ============================================================*
+
+    def undo(self):
+
+        if not self.move_history:
+
+            return False
+
+        _action, player, board_copy, last_move_before = (
+
+            self.move_history.pop()
+
+        )
+
+        self.board[:] = board_copy
+
+        self.current_player = player
+
+        self.game_over = False
+
+        self.winner = None
+
+        self.last_move = last_move_before
 
         return True
 
@@ -4023,6 +4074,16 @@ class GomokuUI:
                         )
 
                         self.game.reset()
+
+                    # ------------------------------------------------*
+
+                    # Undo*
+
+                    # ------------------------------------------------*
+
+                    elif event.key == pygame.K_u:
+
+                        self.game.undo()
 
                 elif (
 

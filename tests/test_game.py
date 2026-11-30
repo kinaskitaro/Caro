@@ -110,3 +110,31 @@ def test_count_winning_replies_double_threat():
     game.board[0, 0:4] = 1
     game.board[0, 6:10] = 1
     assert game.count_winning_replies(1, 7 * 15 + 7) == 2
+
+
+def test_undo_restores_board_and_player():
+    game = GomokuGame()
+    # Human plays (0,0), bot plays (1,1)
+    game.make_move(0 * 15 + 0, 1)
+    game.make_move(1 * 15 + 1, -1)
+    game.undo()
+    assert game.board[1, 1] == 0
+    assert game.current_player == game.bot
+    assert game.last_move == (0, 0)
+
+
+def test_undo_at_start_noop():
+    game = GomokuGame()
+    assert game.undo() is False
+
+
+def test_undo_after_game_over():
+    game = GomokuGame()
+    # Human has a four at row 0, cols 0-3; (0,4) wins
+    game.board[0, 0:4] = 1
+    game.make_move(0 * 15 + 4, 1)
+    assert game.game_over is True
+    assert game.winner == 1
+    assert game.undo() is True
+    assert game.game_over is False
+    assert game.board[0, 4] == 0
