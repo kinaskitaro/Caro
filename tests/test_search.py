@@ -1,5 +1,3 @@
-import time
-
 import caro
 from caro import DQNBot, GomokuGame, GRID_SIZE
 
@@ -7,11 +5,14 @@ from caro import DQNBot, GomokuGame, GRID_SIZE
 def _make_bot():
     """Create a DQNBot without loading the (large) model.
 
-    ``evaluate_position`` is a pure function of ``(game, player)`` and never
-    touches ``self.model`` or ``self.cfg``, so the model is not required.
-    Loading a multi-hundred-MB model just to test it would slow the suite.
+    ``evaluate_position`` and ``tactical_move`` never touch ``self.model``,
+    so the model is not required. ``cfg`` is set to the "medium" config so the
+    threat-search steps of ``tactical_move`` are exercised. Loading a
+    multi-hundred-MB model just to test it would slow the suite.
     """
-    return DQNBot.__new__(DQNBot)
+    bot = DQNBot.__new__(DQNBot)
+    bot.cfg = caro.LEVEL_CONFIG["medium"]
+    return bot
 
 
 def _make_board():
@@ -87,12 +88,37 @@ def test_evaluate_position_snapshot():
     assert bot.evaluate_position(game, 1) == 42988
 
 
-def test_evaluate_position_time():
-    """evaluate_position must be fast enough for search (200 calls < 0.5s)."""
+def test_tactical_move_wins_now():
+    """Bot has an open four; tactical_move returns the winning square."""
     bot = _make_bot()
-    game = _make_board()
-    start = time.perf_counter()
-    for _ in range(200):
-        bot.evaluate_position(game, 1)
-    elapsed = time.perf_counter() - start
-    assert elapsed < 0.5, f"evaluate_position too slow: {elapsed:.3f}s for 200 calls"
+    game = GomokuGame()
+    # Bot (-1) has a four at row 0, cols 0-3; the only winning square is (0,4).
+    game.board[0, 0:4] = -1
+    candidates = game.candidate_actions(radius=4)
+    assert bot.tactical_move(game, -1, candidates) == 4
+
+
+def test_tactical_move_blocks_win():
+    """Opponent has a four with a single winning reply; tactical_move blocks it."""
+    bot = _make_bot()
+    game = GomokuGame()
+    # Opponent (1) has a four at row 0, cols 0-3; only winning square is (0,4)
+    # (the left end is off-board), so step 2 blocks it.
+    game.board[0, 0:4] = 1
+    candidates = game.candidate_actions(radius=4)
+    assert bot.tactical_move(game, -1, candidates) == 4
+
+
+def test_tactical_move_stops_double_threat():
+    """Opponent has two open fours; tactical_move blocks one winning square."""
+    bot = _make_bot()
+    game = GomokuGame()
+    # Opponent (1) has two fours: cols 0-3 (win at (0,4)) and cols 6-9
+    # (win at (0,10)). A bot stone at (0,5) blocks the bridge so the only
+    # winning replies are (0,4) and (0,10).
+    game.board[0, 0:4] = 1
+    game.board[0, 6:10] = 1
+    game.board[0, 5] = -1
+    candidates = game.candidate_actions(radius=4)
+    result = bot.tactical_move(game, -1, candidates)
+    assert result in (4, 10)

@@ -1859,9 +1859,37 @@ class DQNBot:
 
         if self.cfg["threat_search"]:
 
+            # Limit the scan to the top 30 candidates by opponent pattern
+            # strength. A double threat always sits on a high-scoring square,
+            # so the important candidates are found here (same pattern as
+            # step 5's threat_candidates[:20]).
+            scan_candidates = sorted(
+
+                candidates,
+
+                key=lambda a:
+
+                    game.position_score(
+
+                        a,
+
+                        opponent,
+
+                    ),
+
+                reverse=True,
+
+            )
+
+            scan_candidates = (
+
+                scan_candidates[:30]
+
+            )
+
             dangerous_moves = []
 
-            for action in candidates:
+            for action in scan_candidates:
 
                 if game.board[
 
@@ -1993,9 +2021,35 @@ class DQNBot:
 
         if self.cfg["threat_search"]:
 
+            # Limit the scan to the top 30 candidates by opponent pattern
+            # strength (same pattern as step 5's threat_candidates[:20]).
+            scan_candidates = sorted(
+
+                candidates,
+
+                key=lambda a:
+
+                    game.position_score(
+
+                        a,
+
+                        opponent,
+
+                    ),
+
+                reverse=True,
+
+            )
+
+            scan_candidates = (
+
+                scan_candidates[:30]
+
+            )
+
             threat_blocks = []
 
-            for action in candidates:
+            for action in scan_candidates:
 
                 row = action // GRID_SIZE
 
