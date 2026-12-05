@@ -5,3 +5,9 @@ __pycache__/
 venv/
 .pytest_cache/
 models/
+
+# spec graph + test suite kept local (not pushed)
+caro/
+gomoku_env/
+tests/
+train_bot/
