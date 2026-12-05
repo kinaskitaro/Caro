@@ -1006,14 +1006,6 @@ LEVELS = {
         "per_beta_start": 0.4,
 
         "per_beta_end": 1.0,
-        
-        # Search parameters for threat-space + quiescence optimization
-        "search_depth": 5,           # Base search depth (increased from 4)
-        "search_branch": 16,         # Branch width (increased from 12)
-        "search_tactical_scan": 28,  # Tactical move scan limit (increased from 20)
-        "root_tactical_scan": 30,    # Root tactical scan for critical patterns
-        "quiescence_depth": 7,       # Quiescence search depth (increased from 5)
-        "quiescence_scan": 16,       # Tactical moves to scan in quiescence
     },
 }
 
