@@ -38,6 +38,9 @@ and pygame.
   node-bounded so the UI never freezes.
 - **Background AI turns** — the AI thinks on a worker thread so the window stays
   responsive while it plays.
+- **Undo** (`U`) — revert your last move and take back control.
+- **Win/loss/draw stats** shown in the bottom bar across games.
+- **AI vs AI mode** (`S` starts it, `space` stops it) — watch two bots play each other at the current level.
 - **Self-play training** pipeline with prioritized replay, n-step returns, a
   target network, and mixed-precision (AMP) training.
 - **Self-play evaluation** to compare two trained models head-to-head.
@@ -103,6 +106,9 @@ legend.
 | `1` | Switch to **easy** (restarts the game) |
 | `2` | Switch to **medium** (restarts the game) |
 | `3` | Switch to **hard** (restarts the game) |
+| `U` | Undo the last move |
+| `S` | Start AI vs AI simulation (two bots at the current level) |
+| Space | Stop the AI vs AI simulation |
 | `ESC` | Quit |
 
 You play as **X** (stone `1`); the AI plays as **O** (stone `-1`). The board is
@@ -215,6 +221,7 @@ For each level the trainer:
    network for the Q-target. Training uses AMP (mixed precision) when a GPU is
    available.
 5. **Saves checkpoints** every `checkpoint_every` steps to `models/`.
+6. **Evaluates the new model** — after training completes it compares the pre-run checkpoint against the final model with a 50-game self-play match (skipped with a note when no previous checkpoint exists).
 
 ### Level configuration (training)
 
@@ -280,7 +287,7 @@ prints the win/loss/draw split for both models.
 
 ## Testing
 
-The project ships a pytest suite that pins the core behavior so refactors and
+The project has a local pytest suite that pins the core behavior so refactors and
 AI changes don't silently break the game rules, the environment, or the model
 architecture.
 
@@ -300,6 +307,14 @@ The suite covers:
 - **`tests/test_model.py`** — `GomokuDQN` architecture: structural consistency
   between `caro.py` and `train_bot.py` (both directions, `strict=True`), forward
   output shape, and dueling mean-centering.
+- **`tests/test_search.py`** — tactical layer behavior: immediate wins, blocks,
+  double threats, line precomputation completeness.
+- **`tests/test_bot.py`** — AI vs AI mode completes a game and returns a valid winner.
+- **`tests/test_ui_thread.py`** — input/key guards while background AI work is in flight.
+- **`tests/test_bench.py`** — performance benchmarks (evaluator, tactical scan, masked actions).
+
+> The test suite is kept local only and is not included in the repository; it runs
+> on a checkout that has `tests/` present.
 
 ---
 
@@ -313,24 +328,18 @@ Caro/
 ├── requirements.txt      # Python dependencies
 ├── pytest.ini            # pytest configuration (testpaths = tests)
 ├── README.md
-├── models/               # Trained models (NOT tracked in git)
+├── models/               # Trained models (NOT tracked in git; local only)
 │   ├── bot_easy.pth
 │   ├── bot_medium.pth
 │   └── bot_hard.pth
-├── tests/                # pytest suite
-│   ├── SPEC.md
-│   ├── test_game.py
-│   ├── test_env.py
-│   └── test_model.py
-├── docs/                 # Design specs and the enhancement plan
-│   ├── EGM_PLAN.md       # Enhancement plan (design + implementation)
-│   ├── architecture.md   # Architecture overview
-│   └── goal-and-requirements.md
-├── caro/SPEC.md          # Spec for caro.py
-├── gomoku_env/SPEC.md    # Spec for gomoku_env.py
-├── train_bot/SPEC.md     # Spec for train_bot.py
-└── tests/SPEC.md         # Spec for the test suite
+└── docs/                 # Design specs and the enhancement plan
+    ├── EGM_PLAN.md       # Enhancement plan (design + implementation)
+    ├── architecture.md   # Architecture overview
+    └── goal-and-requirements.md
 ```
+
+> **Not included in the repository:** the pytest suite (`tests/`) and the per-module
+> `SPEC.md` files are kept local only — they are not tracked or pushed to GitHub.
 
 ### File responsibilities
 
@@ -339,7 +348,6 @@ Caro/
 | `caro.py` | The playable app: `GomokuGame` (rules), `GomokuDQN` (network), `DQNBot` (tactical + DQN + search decision loop), and `GomokuUI` (pygame window). |
 | `gomoku_env.py` | `GomokuEnv`, a gym-style environment for training: `reset`, `step`, valid-action masking, intermediate rewards, pattern scoring, and board rendering. |
 | `train_bot.py` | `Trainer` (self-play DQN training with prioritized replay + n-step returns), `evaluate_models` (self-play evaluation), and the CLI entry point. |
-| `tests/*.py` | Regression-pinning tests for game rules, environment behavior, and model architecture. |
 | `docs/EGM_PLAN.md` | The enhancement plan this project was built against. |
 
 ---
