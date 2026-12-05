@@ -3243,6 +3243,60 @@ class DQNBot:
 
 # ================================================================*
 
+# AI VS AI*
+
+# ================================================================*
+
+def play_ai_vs_ai(game, bot_a, bot_b, max_moves=300, stop_flag=None):
+
+    """Play a full game between two bots.
+
+    Args:
+        game: the ``GomokuGame`` to play on.
+        bot_a: bot that plays as player 1 (human side).
+        bot_b: bot that plays as player -1 (bot side).
+        max_moves: safety cap on the number of moves.
+        stop_flag: optional callable; if it returns truthy the game stops
+            early and returns 0 (no winner).
+
+    Returns:
+        The winner (``1``, ``-1``) if the game ended in a win, ``0`` if it
+        ended in a draw, was stopped early, or hit ``max_moves``.
+    """
+
+    moves = 0
+
+    while not game.game_over and moves < max_moves:
+
+        if stop_flag is not None and stop_flag():
+
+            break
+
+        player = game.current_player
+
+        bot = bot_a if player == 1 else bot_b
+
+        action = bot.get_move(game, player)
+
+        if action is None:
+
+            break
+
+        game.make_move(action, player)
+
+        game.current_player = -player
+
+        moves += 1
+
+    if game.game_over:
+
+        return game.winner
+
+    return 0
+
+
+# ================================================================*
+
 # UI*
 
 # ================================================================*
@@ -3331,6 +3385,12 @@ class GomokuUI:
 
         }
 
+        self.ai_vs_ai_stop = False
+
+        self.ai_vs_ai_running = False
+
+        self.ai_vs_ai_thread = None
+
     # ============================================================*
 
     # STATS*
@@ -3356,6 +3416,44 @@ class GomokuUI:
         else:
 
             self.stats["draw"] += 1
+
+    # ============================================================*
+
+    # AI VS AI*
+
+    # ============================================================*
+
+    def _ai_vs_ai_work(self):
+
+        try:
+
+            bot_a = DQNBot(
+
+                self.level
+
+            )
+
+            bot_b = DQNBot(
+
+                self.level
+
+            )
+
+            play_ai_vs_ai(
+
+                self.game,
+
+                bot_a,
+
+                bot_b,
+
+                stop_flag=lambda: self.ai_vs_ai_stop,
+
+            )
+
+        finally:
+
+            self.ai_vs_ai_running = False
 
     # ============================================================*
 
@@ -4165,6 +4263,40 @@ class GomokuUI:
 
                         self.game.undo()
 
+                    # ------------------------------------------------*
+
+                    # AI vs AI (start)*
+
+                    # ------------------------------------------------*
+
+                    elif event.key == pygame.K_s:
+
+                        if not self.ai_vs_ai_running:
+
+                            self.game.reset()
+
+                            self.ai_vs_ai_stop = False
+
+                            self.ai_vs_ai_running = True
+
+                            self.ai_vs_ai_thread = threading.Thread(
+
+                                target=self._ai_vs_ai_work
+
+                            )
+
+                            self.ai_vs_ai_thread.start()
+
+                    # ------------------------------------------------*
+
+                    # AI vs AI (stop)*
+
+                    # ------------------------------------------------*
+
+                    elif event.key == pygame.K_SPACE:
+
+                        self.ai_vs_ai_stop = True
+
                 elif (
 
                     event.type
@@ -4190,6 +4322,10 @@ class GomokuUI:
             if (
 
                 not self.game.game_over
+
+                and
+
+                not self.ai_vs_ai_running
 
                 and
 
