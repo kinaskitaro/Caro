@@ -1,5 +1,6 @@
 import argparse
 import os
+import shutil
 import random
 import time
 from collections import deque
@@ -2028,6 +2029,25 @@ class Trainer:
                 + int(total_steps)
             )
 
+        final_path = (
+            f"models/"
+            f"bot_{self.level}.pth"
+        )
+
+        # Track a previous checkpoint so we can evaluate old vs new after training
+        prev_backup = None
+
+        if os.path.exists(final_path):
+
+            prev_backup = (
+                f"models/bot_{self.level}_pretrain.pth"
+            )
+
+            shutil.copy2(
+                final_path,
+                prev_backup,
+            )
+
         os.makedirs(
             "models",
             exist_ok=True,
@@ -2327,11 +2347,6 @@ class Trainer:
         # Final model
         # ----------------------------------------------------
 
-        final_path = (
-            f"models/"
-            f"bot_{self.level}.pth"
-        )
-
         self.save_checkpoint(
             final_path
         )
@@ -2373,6 +2388,32 @@ class Trainer:
             f"{final_path}"
         )
         print("=" * 70)
+
+        # ----------------------------------------------------
+        # Post-training self-play evaluation (old vs new)
+        # ----------------------------------------------------
+
+        if prev_backup is not None and os.path.exists(prev_backup):
+
+            evaluate_models(
+                prev_backup,
+                final_path,
+                games=50,
+            )
+
+            try:
+
+                os.remove(prev_backup)
+
+            except OSError:
+
+                pass
+
+        else:
+
+            print()
+
+            print("Evaluation skipped: no previous checkpoint to compare against.")
 
     # ========================================================
     # FORMAT TIME
