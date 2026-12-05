@@ -3945,6 +3945,10 @@ class GomokuUI:
 
     ):
 
+        if self._ai_busy():
+
+            return
+
         if self.game.game_over:
 
             return
@@ -4167,6 +4171,108 @@ class GomokuUI:
 
     # ============================================================*
 
+    # ============================================================*
+
+    # AI VS AI / INPUT GUARDS*
+
+    # ============================================================*
+
+    def _ai_busy(self):
+
+        return (
+
+            self.ai_thread is not None
+
+            or self.ai_vs_ai_running
+
+        )
+
+    def handle_key(self, key):
+
+        if key == pygame.K_ESCAPE:
+
+            self.running = False
+
+            self.ai_vs_ai_stop = True
+
+            return
+
+        if key == pygame.K_SPACE:
+
+            self.ai_vs_ai_stop = True
+
+            return
+
+        # Ignore all game-mutating keys while AI work is in flight
+
+        if self._ai_busy():
+
+            return
+
+        if key == pygame.K_r:
+
+            self.game.reset()
+
+        elif key == pygame.K_1:
+
+            self.level = "easy"
+
+            self.bot = DQNBot(
+
+                "easy"
+
+            )
+
+            self.game.reset()
+
+        elif key == pygame.K_2:
+
+            self.level = "medium"
+
+            self.bot = DQNBot(
+
+                "medium"
+
+            )
+
+            self.game.reset()
+
+        elif key == pygame.K_3:
+
+            self.level = "hard"
+
+            self.bot = DQNBot(
+
+                "hard"
+
+            )
+
+            self.game.reset()
+
+        elif key == pygame.K_u:
+
+            self.game.undo()
+
+        elif key == pygame.K_s:
+
+            if not self.ai_vs_ai_running:
+
+                self.game.reset()
+
+                self.ai_vs_ai_stop = False
+
+                self.ai_vs_ai_running = True
+
+                self.ai_vs_ai_thread = threading.Thread(
+
+                    target=self._ai_vs_ai_work,
+
+                    daemon=True,
+
+                )
+
+                self.ai_vs_ai_thread.start()
+
     def run(self):
 
         while self.running:
@@ -4177,125 +4283,10 @@ class GomokuUI:
 
                     self.running = False
 
+                    self.ai_vs_ai_stop = True
+
                 elif event.type == pygame.KEYDOWN:
-
-                    # ------------------------------------------------*
-
-                    # ESC*
-
-                    # ------------------------------------------------*
-
-                    if event.key == pygame.K_ESCAPE:
-
-                        self.running = False
-
-                    # ------------------------------------------------*
-
-                    # Restart*
-
-                    # ------------------------------------------------*
-
-                    elif event.key == pygame.K_r:
-
-                        self.game.reset()
-
-                    # ------------------------------------------------*
-
-                    # Easy*
-
-                    # ------------------------------------------------*
-
-                    elif event.key == pygame.K_1:
-
-                        self.level = "easy"
-
-                        self.bot = DQNBot(
-
-                            "easy"
-
-                        )
-
-                        self.game.reset()
-
-                    # ------------------------------------------------*
-
-                    # Medium*
-
-                    # ------------------------------------------------*
-
-                    elif event.key == pygame.K_2:
-
-                        self.level = "medium"
-
-                        self.bot = DQNBot(
-
-                            "medium"
-
-                        )
-
-                        self.game.reset()
-
-                    # ------------------------------------------------*
-
-                    # Hard*
-
-                    # ------------------------------------------------*
-
-                    elif event.key == pygame.K_3:
-
-                        self.level = "hard"
-
-                        self.bot = DQNBot(
-
-                            "hard"
-
-                        )
-
-                        self.game.reset()
-
-                    # ------------------------------------------------*
-
-                    # Undo*
-
-                    # ------------------------------------------------*
-
-                    elif event.key == pygame.K_u:
-
-                        self.game.undo()
-
-                    # ------------------------------------------------*
-
-                    # AI vs AI (start)*
-
-                    # ------------------------------------------------*
-
-                    elif event.key == pygame.K_s:
-
-                        if not self.ai_vs_ai_running:
-
-                            self.game.reset()
-
-                            self.ai_vs_ai_stop = False
-
-                            self.ai_vs_ai_running = True
-
-                            self.ai_vs_ai_thread = threading.Thread(
-
-                                target=self._ai_vs_ai_work
-
-                            )
-
-                            self.ai_vs_ai_thread.start()
-
-                    # ------------------------------------------------*
-
-                    # AI vs AI (stop)*
-
-                    # ------------------------------------------------*
-
-                    elif event.key == pygame.K_SPACE:
-
-                        self.ai_vs_ai_stop = True
+                    self.handle_key(event.key)
 
                 elif (
 
